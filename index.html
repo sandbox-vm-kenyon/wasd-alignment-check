@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WASD Keyboard Controls — Alignment Check</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f0f13;
+      color: #e0e0e0;
+      font-family: 'Courier New', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px;
+      gap: 20px;
+    }
+
+    h1 {
+      font-size: 1.1rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #7dd3fc;
+      margin-top: 8px;
+    }
+
+    #canvas {
+      border: 1px solid #334155;
+      background: #1e1e2e;
+      display: block;
+      border-radius: 4px;
+    }
+
+    .layout {
+      display: flex;
+      gap: 32px;
+      align-items: flex-start;
+    }
+
+    /* Key display */
+    .key-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(2, 52px);
+      gap: 6px;
+    }
+
+    .key {
+      width: 52px;
+      height: 52px;
+      border: 2px solid #334155;
+      border-radius: 6px;
+      background: #1e1e2e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #94a3b8;
+      transition: background 0.06s, color 0.06s, border-color 0.06s;
+      user-select: none;
+    }
+
+    .key.active {
+      background: #1d4ed8;
+      border-color: #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 0 12px #3b82f680;
+    }
+
+    .key.spacer { visibility: hidden; }
+
+    /* Direction labels */
+    .dir-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      color: #475569;
+      text-align: center;
+      margin-top: 2px;
+    }
+
+    .key-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .key-grid-wrap {
+      display: grid;
+      grid-template-columns: repeat(3, 60px);
+      grid-template-rows: repeat(2, 68px);
+      gap: 0;
+    }
+
+    /* Status panel */
+    .status {
+      background: #161622;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      padding: 14px 18px;
+      min-width: 160px;
+      font-size: 0.75rem;
+      line-height: 1.9;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .status-label { color: #64748b; }
+    .status-val   { color: #e2e8f0; font-weight: bold; }
+
+    .check { color: #4ade80; }
+    .cross { color: #f87171; }
+
+    #alignment-result {
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      color: #4ade80;
+      text-align: center;
+    }
+
+    /* Arrow compass */
+    .compass {
+      position: relative;
+      width: 80px;
+      height: 80px;
+    }
+    .compass-arrow {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      color: #334155;
+      transition: color 0.06s, text-shadow 0.06s;
+    }
+    .compass-arrow.lit {
+      color: #7dd3fc;
+      text-shadow: 0 0 10px #7dd3fc;
+    }
+    #arrow-up    { transform: translate(0, -28px); }
+    #arrow-down  { transform: translate(0, 28px); }
+    #arrow-left  { transform: translate(-28px, 0); }
+    #arrow-right { transform: translate(28px, 0); }
+  </style>
+</head>
+<body>
+
+<h1>WASD Keyboard Controls — Alignment Check</h1>
+
+<canvas id="canvas" width="480" height="320"></canvas>
+
+<div class="layout">
+
+  <!-- Key display -->
+  <div>
+    <div class="key-grid-wrap">
+      <!-- Row 1: _, W, _ -->
+      <div class="key-cell">
+        <div class="key spacer">Q</div>
+      </div>
+      <div class="key-cell">
+        <div class="key" id="key-w">W</div>
+        <div class="dir-label">UP</div>
+      </div>
+      <div class="key-cell">
+        <div class="key spacer">E</div>
+      </div>
+      <!-- Row 2: A, S, D -->
+      <div class="key-cell">
+        <div class="key" id="key-a">A</div>
+        <div class="dir-label">LEFT</div>
+      </div>
+      <div class="key-cell">
+        <div class="key" id="key-s">S</div>
+        <div class="dir-label">DOWN</div>
+      </div>
+      <div class="key-cell">
+        <div class="key" id="key-d">D</div>
+        <div class="dir-label">RIGHT</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compass -->
+  <div class="compass">
+    <div class="compass-arrow" id="arrow-up">▲</div>
+    <div class="compass-arrow" id="arrow-down">▼</div>
+    <div class="compass-arrow" id="arrow-left">◀</div>
+    <div class="compass-arrow" id="arrow-right">▶</div>
+  </div>
+
+  <!-- Status -->
+  <div>
+    <div class="status">
+      <div class="status-row"><span class="status-label">W → UP</span>   <span class="status-val" id="chk-w">—</span></div>
+      <div class="status-row"><span class="status-label">A → LEFT</span> <span class="status-val" id="chk-a">—</span></div>
+      <div class="status-row"><span class="status-label">S → DOWN</span> <span class="status-val" id="chk-s">—</span></div>
+      <div class="status-row"><span class="status-label">D → RIGHT</span><span class="status-val" id="chk-d">—</span></div>
+      <hr style="border-color:#334155;margin:8px 0">
+      <div class="status-row"><span class="status-label">pos x</span><span class="status-val" id="stat-x">240</span></div>
+      <div class="status-row"><span class="status-label">pos y</span><span class="status-val" id="stat-y">160</span></div>
+      <div class="status-row"><span class="status-label">speed</span><span class="status-val">3 px/frame</span></div>
+    </div>
+    <div id="alignment-result" style="margin-top:10px;">Press WASD to begin check</div>
+  </div>
+
+</div>
+
+<script>
+  const canvas = document.getElementById('canvas');
+  const ctx    = canvas.getContext('2d');
+
+  const keys = { w: false, a: false, s: false, d: false };
+  const verified = { w: false, a: false, s: false, d: false };
+  const SPEED = 3;
+
+  // Player state
+  const player = { x: 240, y: 160, r: 10 };
+  // Trail
+  const trail = [];
+
+  // Alignment verification: record direction moved when key pressed
+  function verifyAlignment(key, dx, dy) {
+    const ok = {
+      w: dy < 0,  // W should move UP   (y decreases)
+      a: dx < 0,  // A should move LEFT  (x decreases)
+      s: dy > 0,  // S should move DOWN  (y increases)
+      d: dx > 0,  // D should move RIGHT (x increases)
+    }[key];
+    if (ok && !verified[key]) {
+      verified[key] = true;
+      updateChecks();
+    }
+  }
+
+  function updateChecks() {
+    const labels = { w: 'chk-w', a: 'chk-a', s: 'chk-s', d: 'chk-d' };
+    let count = 0;
+    for (const k of ['w','a','s','d']) {
+      const el = document.getElementById(labels[k]);
+      if (verified[k]) {
+        el.textContent = '✓';
+        el.className = 'status-val check';
+        count++;
+      }
+    }
+    const result = document.getElementById('alignment-result');
+    if (count === 4) {
+      result.textContent = '✓ ALL CONTROLS ALIGNED';
+      result.style.color = '#4ade80';
+    } else {
+      result.textContent = `${count}/4 verified — keep pressing WASD`;
+      result.style.color = '#fbbf24';
+    }
+  }
+
+  // Key events
+  document.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (k in keys) { keys[k] = true; e.preventDefault(); }
+    // highlight key display
+    const el = document.getElementById('key-' + k);
+    if (el) el.classList.add('active');
+  });
+  document.addEventListener('keyup', e => {
+    const k = e.key.toLowerCase();
+    if (k in keys) keys[k] = false;
+    const el = document.getElementById('key-' + k);
+    if (el) el.classList.remove('active');
+  });
+
+  // Arrow compass helper
+  function setArrow(id, on) {
+    document.getElementById(id).classList.toggle('lit', on);
+  }
+
+  // Draw grid
+  function drawGrid() {
+    ctx.strokeStyle = '#1a1a2a';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= 480; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 320); ctx.stroke();
+    }
+    for (let y = 0; y <= 320; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(480, y); ctx.stroke();
+    }
+  }
+
+  // Main loop
+  function loop() {
+    let dx = 0, dy = 0;
+    if (keys.w) dy -= SPEED;
+    if (keys.s) dy += SPEED;
+    if (keys.a) dx -= SPEED;
+    if (keys.d) dx += SPEED;
+
+    // Clamp
+    player.x = Math.max(player.r, Math.min(canvas.width  - player.r, player.x + dx));
+    player.y = Math.max(player.r, Math.min(canvas.height - player.r, player.y + dy));
+
+    // Verify alignment
+    if (dx !== 0 || dy !== 0) {
+      for (const k of ['w','a','s','d']) {
+        if (keys[k]) verifyAlignment(k, dx, dy);
+      }
+      trail.push({ x: player.x, y: player.y, age: 0 });
+      if (trail.length > 120) trail.shift();
+    }
+    trail.forEach(t => t.age++);
+
+    // Arrow compass
+    setArrow('arrow-up',    keys.w);
+    setArrow('arrow-down',  keys.s);
+    setArrow('arrow-left',  keys.a);
+    setArrow('arrow-right', keys.d);
+
+    // Stats
+    document.getElementById('stat-x').textContent = Math.round(player.x);
+    document.getElementById('stat-y').textContent = Math.round(player.y);
+
+    // --- Draw ---
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawGrid();
+
+    // Trail
+    for (const t of trail) {
+      const alpha = Math.max(0, 1 - t.age / 120);
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(56,189,248,${alpha * 0.5})`;
+      ctx.fill();
+    }
+
+    // Axis labels
+    ctx.font = '10px Courier New';
+    ctx.fillStyle = '#334155';
+    ctx.fillText('← X →',  200, 14);
+    ctx.fillText('↑ Y ↓',  4, 168);
+
+    // Player shadow
+    ctx.beginPath();
+    ctx.arc(player.x + 2, player.y + 2, player.r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fill();
+
+    // Player
+    const grad = ctx.createRadialGradient(player.x - 3, player.y - 3, 1, player.x, player.y, player.r);
+    grad.addColorStop(0, '#7dd3fc');
+    grad.addColorStop(1, '#1d4ed8');
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Direction indicator (arrow on player)
+    if (dx !== 0 || dy !== 0) {
+      const len = Math.sqrt(dx*dx + dy*dy);
+      const nx = dx/len, ny = dy/len;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y);
+      ctx.lineTo(player.x + nx*13, player.y + ny*13);
+      ctx.stroke();
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  loop();
+</script>
+</body>
+</html>
